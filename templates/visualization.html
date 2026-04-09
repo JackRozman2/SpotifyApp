@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Artist Visualization</title>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #121212; color: white; font-family: Arial, sans-serif; overflow: hidden; }
+        h1 { color: #1DB954; text-align: center; padding: 20px; font-size: 1.5em; }
+        .subtitle { color: #b3b3b3; text-align: center; margin-top: -15px; margin-bottom: 10px; font-size: 0.9em; }
+        #chart { width: 100vw; height: calc(100vh - 100px); }
+        .tooltip {
+            position: absolute;
+            background: #1e1e1e;
+            border: 1px solid #1DB954;
+            border-radius: 8px;
+            padding: 10px 15px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .tooltip .artist-name { font-weight: bold; font-size: 1em; color: white; }
+        .tooltip .artist-rank { color: #1DB954; font-size: 0.85em; margin-top: 3px; }
+        .tooltip .artist-genre { color: #b3b3b3; font-size: 0.8em; margin-top: 2px; }
+        .back-link { position: fixed; top: 20px; left: 20px; color: #1DB954; text-decoration: none; font-size: 0.9em; }
+        .back-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <a href="/dashboard" class="back-link">← Back to Dashboard</a>
+    <h1>Your Artist Universe</h1>
+    <p class="subtitle">Hover over a bubble to explore — bigger = higher ranked</p>
+    <p id="debug" style="color:red; text-align:center;"></p>
+    <div id="chart"></div>
+    <div class="tooltip" id="tooltip">
+        <div class="artist-name" id="tip-name"></div>
+        <div class="artist-rank" id="tip-rank"></div>
+        <div class="artist-genre" id="tip-genre"></div>
+    </div>
+
+<script>
+    const artists = {{ artists | tojson }};
+    alert("Artists: " + artists.length + " - First: " + (artists[0] ? artists[0].name : "none"));
+    document.getElementById("debug").textContent = "Artists loaded: " + artists.length;
+
+    const width = window.innerWidth;
+    const height = window.innerHeight - 100;
+
+    const svg = d3.select("#chart")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height);
+
+    const tooltip = document.getElementById("tooltip");
+
+    const maxRank = d3.max(artists, d => d.rank);
+    const sizeScale = d3.scaleSqrt()
+        .domain([1, maxRank])
+        .range([80, 20]);
+
+    const colorScale = d3.scaleLinear()
+        .domain([1, maxRank])
+        .range(["#1DB954", "#0a4020"]);
+
+    const nodes = artists.map(d => ({
+        ...d,
+        r: sizeScale(d.rank)
+    }));
+
+    const simulation = d3.forceSimulation(nodes)
+        .force("charge", d3.forceManyBody().strength(5))
+        .force("center", d3.forceCenter(width / 2, height / 2))
+        .force("collision", d3.forceCollide().radius(d => d.r + 4))
+        .on("tick", ticked);
+
+    const circles = svg.selectAll("circle")
+        .data(nodes)
+        .enter()
+        .append("circle")
+        .attr("r", d => d.r)
+        .attr("fill", d => colorScale(d.
